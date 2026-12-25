@@ -55,8 +55,9 @@
   </div>
 
   <script>
-    // Heroku app banne ke baad apna backend HTTPS URL yahan daal dena
-    const API_URL = "https://YOUR-HEROKU-APP.herokuapp.com".replace(/\/+$/, "");
+    const API_URL = location.hostname.endsWith("github.io")
+      ? "https://website12-18821bf95883.herokuapp.com"
+      : "";
 
     const tg = window.Telegram && window.Telegram.WebApp;
     const btn = document.getElementById("verifyBtn");
@@ -76,12 +77,6 @@
       }
 
       btn.addEventListener("click", async () => {
-        if (!API_URL || API_URL.includes("YOUR-HEROKU-APP")) {
-          statusEl.className = "err";
-          statusEl.textContent = "Backend API_URL abhi set nahi hua hai.";
-          return;
-        }
-
         btn.disabled = true;
         statusEl.className = "";
         statusEl.textContent = "Verifying...";
@@ -92,13 +87,15 @@
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ initData: tg.initData }),
           });
-          const data = await res.json();
+          const raw = await res.text();
+          let data = {};
+          try { data = JSON.parse(raw); } catch (_) {}
           if (res.ok && data.ok) {
             statusEl.className = "ok";
             statusEl.textContent = "Verified successfully!";
             setTimeout(() => tg.close(), 1200);
           } else {
-            throw new Error(data.error || "Verification failed");
+            throw new Error(data.error || ("Server error (" + res.status + ")"));
           }
         } catch (err) {
           btn.disabled = false;
