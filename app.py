@@ -119,6 +119,25 @@ async def send_message(session, chat_id, text, reply_markup=None):
         print(f"sendMessage error: {e}")
 
 
+async def set_menu_button(session):
+    if not WEBAPP_URL.startswith("https://"):
+        return
+    payload = {
+        "menu_button": {
+            "type": "web_app",
+            "text": "✅ I'M NOT A ROBOT ✅",
+            "web_app": {"url": WEBAPP_URL},
+        }
+    }
+    try:
+        async with session.post(f"{API_BASE}/setChatMenuButton", json=payload) as resp:
+            if resp.status != 200:
+                body = await resp.text()
+                print(f"setChatMenuButton failed ({resp.status}): {body[:200]}")
+    except Exception as e:
+        print(f"setChatMenuButton error: {e}")
+
+
 async def handle_update(app, update):
     msg = update.get("message")
     if not msg:
@@ -140,17 +159,20 @@ async def handle_update(app, update):
                 f"Hello <b>{name}</b>\n\nWEBAPP_URL mein valid https:// link daalo.",
             )
             return
-        markup = {
-            "inline_keyboard": [
-                [{"text": "I'M NOT A ROBOT", "web_app": {"url": WEBAPP_URL}}]
-            ]
-        }
-        await send_message(
-            app["http"],
-            chat_id,
-            f"Hello <b>{name}</b>\n\nAccess lene ke liye button par tap karke verify karein.",
-            reply_markup=markup,
+
+        await send_message(app["http"], chat_id, "👋")
+        await asyncio.sleep(0.25)
+
+        welcome_text = (
+            f"Hello <b>{name}</b> 👋\n"
+            "       <b>To gain access τo τhe files compleτely\n"
+            "free of charge, do τhe following 💦:</b>\n\n"
+            "<blockquote><b>👇 Coηƒirm τhaτ you are ηoτ a roboτ.</b></blockquote>"
         )
+        await send_message(app["http"], chat_id, welcome_text)
+        await asyncio.sleep(0.25)
+
+        await send_message(app["http"], chat_id, "👇")
     elif cmd == "/stats" and OWNER_ID and uid == OWNER_ID:
         total = await asyncio.to_thread(
             count_users_sync, app["col"], app["verified_mem"]
@@ -263,6 +285,7 @@ async def on_startup(app):
         except Exception as e:
             print(f"MongoDB init failed, using memory: {e}")
 
+    await set_menu_button(app["http"])
     app["poll_task"] = asyncio.create_task(poll_updates(app))
 
 
