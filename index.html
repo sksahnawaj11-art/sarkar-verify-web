@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Verification</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--tg-theme-bg-color, #0f172a);
+      color: var(--tg-theme-text-color, #f8fafc);
+      padding: 20px;
+      box-sizing: border-box;
+    }
+    .card {
+      width: 100%;
+      max-width: 360px;
+      background: var(--tg-theme-secondary-bg-color, #1e293b);
+      border-radius: 16px;
+      padding: 24px;
+      text-align: center;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+    }
+    h2 { margin: 0 0 8px; font-size: 20px; }
+    p { margin: 0 0 20px; font-size: 14px; opacity: 0.85; }
+    button {
+      width: 100%;
+      padding: 14px;
+      border: none;
+      border-radius: 10px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      background: var(--tg-theme-button-color, #22c55e);
+      color: var(--tg-theme-button-text-color, #ffffff);
+    }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
+    #status { margin-top: 14px; font-size: 14px; min-height: 20px; }
+    .ok { color: #4ade80; }
+    .err { color: #f87171; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2 id="title">Human Verification</h2>
+    <p id="desc">Tap the button below to confirm your Telegram account.</p>
+    <button id="verifyBtn">I'M NOT A ROBOT</button>
+    <div id="status"></div>
+  </div>
+
+  <script>
+    // Heroku app banne ke baad apna backend HTTPS URL yahan daal dena
+    const API_URL = "https://YOUR-HEROKU-APP.herokuapp.com".replace(/\/+$/, "");
+
+    const tg = window.Telegram && window.Telegram.WebApp;
+    const btn = document.getElementById("verifyBtn");
+    const statusEl = document.getElementById("status");
+    const titleEl = document.getElementById("title");
+
+    if (!tg || !tg.initData) {
+      btn.disabled = true;
+      statusEl.className = "err";
+      statusEl.textContent = "Open this page from the Telegram bot button.";
+    } else {
+      tg.ready();
+      tg.expand();
+      const user = tg.initDataUnsafe && tg.initDataUnsafe.user;
+      if (user && user.first_name) {
+        titleEl.textContent = "Hello, " + user.first_name;
+      }
+
+      btn.addEventListener("click", async () => {
+        if (!API_URL || API_URL.includes("YOUR-HEROKU-APP")) {
+          statusEl.className = "err";
+          statusEl.textContent = "Backend API_URL abhi set nahi hua hai.";
+          return;
+        }
+
+        btn.disabled = true;
+        statusEl.className = "";
+        statusEl.textContent = "Verifying...";
+
+        try {
+          const res = await fetch(API_URL + "/api/verify", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ initData: tg.initData }),
+          });
+          const data = await res.json();
+          if (res.ok && data.ok) {
+            statusEl.className = "ok";
+            statusEl.textContent = "Verified successfully!";
+            setTimeout(() => tg.close(), 1200);
+          } else {
+            throw new Error(data.error || "Verification failed");
+          }
+        } catch (err) {
+          btn.disabled = false;
+          statusEl.className = "err";
+          statusEl.textContent = err.message || "Network error";
+        }
+      });
+    }
+  </script>
+</body>
+</html>
